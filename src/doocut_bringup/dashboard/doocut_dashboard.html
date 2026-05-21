@@ -1,0 +1,2306 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <title>DOOCUT — Robot Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;800&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg: #080c10;
+            --surface: #0d1219;
+            --border: #1a2332;
+            --border2: #243040;
+            --text: #c5cdd8;
+            --muted: #5a6a7a;
+            --blue: #3b82f6;
+            --blue-dim: #1a3050;
+            --green: #22c55e;
+            --green-dim: #0d2e1a;
+            --orange: #f97316;
+            --orange-dim: #2d1a08;
+            --red: #ef4444;
+            --red-dim: #2d0d0d;
+            --yellow: #eab308;
+            --yellow-dim: #2a2000;
+            --cyan: #06b6d4;
+            --cyan-dim: #051e28;
+            --accent: #3b82f6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            overflow: hidden;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* ── SCANLINE OVERLAY ── */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 0, 0, 0.04) 2px,
+                    rgba(0, 0, 0, 0.04) 4px);
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        /* ── HEADER ── */
+        .header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 14px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--blue) 40%, var(--cyan) 60%, transparent);
+            opacity: 0.6;
+        }
+
+        .logo {
+            font-family: 'Syne', sans-serif;
+            font-weight: 800;
+            font-size: 1.2em;
+            letter-spacing: 0.12em;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .logo-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--blue);
+            box-shadow: 0 0 8px var(--blue);
+            animation: pulse-dot 2s infinite;
+        }
+
+        @keyframes pulse-dot {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        .logo span {
+            color: var(--blue);
+        }
+
+        .header-center {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.72em;
+            color: var(--muted);
+            letter-spacing: 0.06em;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .badge {
+            padding: 3px 9px;
+            border-radius: 4px;
+            font-size: 0.72em;
+            font-weight: 600;
+            border: 1px solid;
+            letter-spacing: 0.04em;
+        }
+
+        .badge-on {
+            background: var(--green-dim);
+            color: var(--green);
+            border-color: var(--green);
+        }
+
+        .badge-off {
+            background: var(--red-dim);
+            color: var(--red);
+            border-color: var(--red);
+        }
+
+        .badge-idle {
+            background: var(--blue-dim);
+            color: var(--blue);
+            border-color: var(--blue);
+        }
+
+        .badge-running {
+            background: var(--orange-dim);
+            color: var(--orange);
+            border-color: var(--orange);
+        }
+
+        .badge-error {
+            background: var(--red-dim);
+            color: var(--red);
+            border-color: var(--red);
+        }
+
+        .clock {
+            color: var(--muted);
+            font-size: 0.85em;
+            min-width: 70px;
+            text-align: right;
+        }
+
+        .estop-btn {
+            background: var(--red);
+            color: #fff;
+            border: none;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 0.78em;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .estop-btn:hover {
+            background: #ff6b6b;
+        }
+
+        /* ── MAIN GRID ── */
+        .grid {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: 240px 1fr 1fr 260px;
+            grid-template-rows: 64px 1fr 1fr 80px;
+            gap: 6px;
+            padding: 6px;
+            overflow: hidden;
+        }
+
+        /* ── CARD ── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .card-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 0.7em;
+            font-weight: 600;
+            color: var(--muted);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 4px;
+            flex-shrink: 0;
+        }
+
+        .scroll-area {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+        }
+
+        .scroll-area::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .scroll-area::-webkit-scrollbar-thumb {
+            background: var(--border2);
+            border-radius: 2px;
+        }
+
+        .scroll-area::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        /* ── KPI ROW ── */
+        .kpi-row {
+            grid-column: span 4;
+            display: contents;
+        }
+
+        .kpi-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .kpi-label {
+            font-size: 0.68em;
+            color: var(--muted);
+            letter-spacing: 0.1em;
+        }
+
+        .kpi-val {
+            font-family: 'Syne', sans-serif;
+            font-size: 2em;
+            font-weight: 800;
+            line-height: 1;
+            margin-top: 3px;
+        }
+
+        .kpi-idle {
+            color: var(--blue);
+        }
+
+        .kpi-running {
+            color: var(--orange);
+        }
+
+        .kpi-done {
+            color: var(--green);
+        }
+
+        .kpi-error {
+            color: var(--red);
+        }
+
+        /* ── PIPELINE (left col rows 2-3) ── */
+        .pipeline {
+            grid-row: span 2;
+        }
+
+        .pipeline-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .pipeline-step:last-child {
+            border-bottom: none;
+        }
+
+        .step-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-top: 3px;
+            flex-shrink: 0;
+            border: 2px solid var(--border2);
+            transition: all 0.3s;
+        }
+
+        .step-dot.done {
+            background: var(--green);
+            border-color: var(--green);
+            box-shadow: 0 0 6px var(--green);
+        }
+
+        .step-dot.active {
+            background: var(--orange);
+            border-color: var(--orange);
+            box-shadow: 0 0 8px var(--orange);
+            animation: blink 1s infinite;
+        }
+
+        .step-dot.waiting {
+            background: transparent;
+            border-color: var(--border2);
+        }
+
+        @keyframes blink {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: 0.4
+            }
+        }
+
+        .step-name {
+            font-size: 0.78em;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .step-name.active {
+            color: var(--orange);
+        }
+
+        .step-name.done {
+            color: var(--green);
+        }
+
+        .step-name.waiting {
+            color: var(--muted);
+        }
+
+        .step-desc {
+            font-size: 0.68em;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        .step-time {
+            font-size: 0.65em;
+            color: var(--blue);
+            margin-top: 2px;
+        }
+
+        /* ── ROBOT STATUS ── */
+        .robot-status {
+            grid-column: 4;
+            grid-row: 2 / 4;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.76em;
+        }
+
+        .info-row:last-of-type {
+            border-bottom: none;
+        }
+
+        .info-key {
+            color: var(--muted);
+        }
+
+        .info-val {
+            color: var(--text);
+            font-weight: 600;
+            max-width: 130px;
+            text-align: right;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .joint-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            margin: 8px 0;
+        }
+
+        .joint-cell {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 5px 4px;
+            text-align: center;
+        }
+
+        .joint-label {
+            font-size: 0.65em;
+            color: var(--muted);
+        }
+
+        .joint-val {
+            font-size: 0.82em;
+            color: var(--cyan);
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        .ctrl-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            margin-top: 8px;
+        }
+
+        .ctrl-btn {
+            background: var(--bg);
+            border: 1px solid var(--border2);
+            color: var(--text);
+            padding: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72em;
+            transition: all 0.15s;
+            text-align: center;
+        }
+
+        .ctrl-btn:hover {
+            background: var(--border);
+            border-color: var(--border2);
+        }
+
+        .ctrl-btn.blue {
+            border-color: var(--blue);
+            color: var(--blue);
+        }
+
+        .ctrl-btn.blue:hover {
+            background: var(--blue-dim);
+        }
+
+        .ctrl-btn.orange {
+            border-color: var(--orange);
+            color: var(--orange);
+        }
+
+        .ctrl-btn.orange:hover {
+            background: var(--orange-dim);
+        }
+
+        .ctrl-btn.red {
+            border-color: var(--red);
+            color: var(--red);
+        }
+
+        .ctrl-btn.red:hover {
+            background: var(--red-dim);
+        }
+
+        /* ── VOICE / STT ── */
+        .voice-card {
+            grid-column: 2;
+            grid-row: 2;
+        }
+
+        .voice-state {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+        }
+
+        .mic-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--border);
+            border: 2px solid var(--border2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3em;
+            flex-shrink: 0;
+            transition: all 0.3s;
+        }
+
+        .mic-icon.listening {
+            border-color: var(--red);
+            box-shadow: 0 0 12px var(--red);
+            animation: mic-pulse 1s infinite;
+        }
+
+        .mic-icon.wakeup {
+            border-color: var(--orange);
+            box-shadow: 0 0 10px var(--orange);
+        }
+
+        @keyframes mic-pulse {
+
+            0%,
+            100% {
+                transform: scale(1)
+            }
+
+            50% {
+                transform: scale(1.1)
+            }
+        }
+
+        .voice-status-text {
+            font-size: 0.82em;
+            color: var(--text);
+        }
+
+        .voice-stt-result {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            padding: 7px 10px;
+            font-size: 0.78em;
+            color: var(--cyan);
+            margin-top: 6px;
+            min-height: 32px;
+            word-break: break-all;
+        }
+
+        .scene-badge-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 6px;
+        }
+
+        .scene-badge {
+            padding: 3px 9px;
+            border-radius: 20px;
+            font-size: 0.72em;
+            font-weight: 600;
+            border: 1px solid var(--border2);
+            color: var(--muted);
+        }
+
+        .scene-badge.active {
+            background: var(--blue-dim);
+            border-color: var(--blue);
+            color: var(--blue);
+        }
+
+        .prop-badge {
+            padding: 3px 9px;
+            border-radius: 20px;
+            font-size: 0.72em;
+            border: 1px solid var(--orange);
+            color: var(--orange);
+            background: var(--orange-dim);
+        }
+
+        .prop-badge.picked {
+            border-color: var(--green);
+            color: var(--green);
+            background: var(--green-dim);
+        }
+
+        /* ── DETECTION ── */
+        .detection-card {
+            grid-column: 3;
+            grid-row: 2;
+        }
+
+        .detect-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .detect-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            padding: 5px 8px;
+            font-size: 0.76em;
+        }
+
+        .detect-item.target {
+            border-color: var(--orange);
+            background: var(--orange-dim);
+        }
+
+        .detect-label {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .detect-conf {
+            color: var(--yellow);
+        }
+
+        .detect-pos {
+            color: var(--muted);
+            font-size: 0.9em;
+        }
+
+        .detect-target-flag {
+            color: var(--orange);
+            font-size: 0.85em;
+        }
+
+        /* ── CCTV (spans 2 cols) ── */
+        .cctv-card {
+            grid-column: 2 / 4;
+            grid-row: 3;
+        }
+
+        .cctv-inner {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: 1fr 220px;
+            gap: 8px;
+        }
+
+        .cctv-frame {
+            background: #000;
+            border-radius: 5px;
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cctv-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .cctv-noframe {
+            color: var(--muted);
+            font-size: 0.75em;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .cctv-overlay {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 2px 7px;
+            font-size: 0.68em;
+            border-radius: 3px;
+        }
+
+        .cctv-overlay.bl {
+            bottom: 6px;
+            left: 6px;
+            color: var(--green);
+        }
+
+        .cctv-overlay.br {
+            bottom: 6px;
+            right: 6px;
+            color: var(--muted);
+        }
+
+        .cctv-overlay.tr {
+            top: 6px;
+            right: 6px;
+            color: var(--muted);
+        }
+
+        .cctv-rec {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--red);
+            box-shadow: 0 0 6px var(--red);
+            animation: pulse-dot 1.5s infinite;
+            margin-right: 4px;
+        }
+
+        .cctv-config {
+            display: flex;
+            gap: 4px;
+            margin-top: 5px;
+            flex-shrink: 0;
+        }
+
+        .cctv-config input {
+            flex: 1;
+            background: var(--bg);
+            border: 1px solid var(--border2);
+            border-radius: 4px;
+            color: var(--text);
+            padding: 3px 7px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72em;
+        }
+
+        /* URDF viewer side pane */
+        .urdf-pane {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .urdf-viewer {
+            flex: 1;
+            min-height: 0;
+            background: #0a0c14;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        /* ── LOG ROW ── */
+        .log-card {
+            grid-column: 1 / 4;
+            grid-row: 4;
+        }
+
+        .db-raw-card {
+            grid-column: 4;
+            grid-row: 4;
+        }
+
+        .log-stream {
+            display: flex;
+            gap: 6px;
+            height: 100%;
+            overflow-x: auto;
+            align-items: flex-start;
+        }
+
+        .log-line {
+            white-space: nowrap;
+            font-size: 0.72em;
+            color: var(--muted);
+            padding: 1px 0;
+        }
+
+        .log-line.info {
+            color: var(--text);
+        }
+
+        .log-line.ok {
+            color: var(--green);
+        }
+
+        .log-line.warn {
+            color: var(--yellow);
+        }
+
+        .log-line.err {
+            color: var(--red);
+        }
+
+        .log-line.scene {
+            color: var(--cyan);
+        }
+
+        .log-line.pick {
+            color: var(--orange);
+        }
+
+        .log-col {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        pre.raw-db {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            padding: 5px 8px;
+            font-size: 0.66em;
+            color: var(--text);
+            height: 100%;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        pre.raw-db::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        pre.raw-db::-webkit-scrollbar-thumb {
+            background: var(--border2);
+        }
+
+        /* ── PROGRESS ARC ── */
+        .progress-arc-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 4px 0;
+        }
+
+        /* ── ESTOP OVERLAY ── */
+        #estop-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: rgba(150, 20, 20, 0.88);
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .estop-box {
+            background: #1a0808;
+            border: 2px solid var(--red);
+            border-radius: 10px;
+            padding: 32px 40px;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        .estop-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 1.4em;
+            font-weight: 800;
+            color: var(--red);
+            margin-bottom: 10px;
+        }
+
+        .estop-reason {
+            font-size: 0.85em;
+            color: var(--orange);
+            margin-bottom: 8px;
+        }
+
+        .estop-desc {
+            font-size: 0.78em;
+            color: var(--muted);
+            line-height: 1.7;
+            margin-bottom: 16px;
+        }
+
+        .estop-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .btn-resume {
+            background: var(--orange);
+            color: #000;
+            border: none;
+            padding: 9px 20px;
+            border-radius: 6px;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-restart {
+            background: var(--blue);
+            color: #fff;
+            border: none;
+            padding: 9px 20px;
+            border-radius: 6px;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-close {
+            background: var(--border);
+            color: var(--text);
+            border: none;
+            padding: 9px 16px;
+            border-radius: 6px;
+            font-family: 'Syne', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* ── TOOLBAR ROW ── */
+        .toolbar-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+            margin-top: 4px;
+        }
+
+        .toolbar-row select {
+            background: var(--bg);
+            border: 1px solid var(--border2);
+            border-radius: 4px;
+            color: var(--text);
+            padding: 3px 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72em;
+            cursor: pointer;
+        }
+
+        .divider {
+            width: 1px;
+            height: 18px;
+            background: var(--border2);
+            margin: 0 4px;
+        }
+
+        /* Scene map display */
+        .scene-map-item {
+            padding: 4px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.74em;
+        }
+
+        .scene-name {
+            color: var(--cyan);
+            font-weight: 700;
+        }
+
+        .scene-kw {
+            color: var(--muted);
+        }
+
+        .scene-props {
+            color: var(--orange);
+        }
+
+        /* ── SAFETY MONITOR ── */
+        .safety-banner {
+            display: none;
+            position: fixed;
+            top: 44px;
+            left: 0;
+            right: 0;
+            z-index: 800;
+            padding: 6px 18px;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 0.88em;
+            letter-spacing: 0.06em;
+            align-items: center;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .safety-banner.warn {
+            display: flex;
+            background: rgba(249, 115, 22, 0.92);
+            color: #fff;
+            animation: safety-pulse-warn 1s infinite;
+        }
+
+        .safety-banner.stop {
+            display: flex;
+            background: rgba(239, 68, 68, 0.97);
+            color: #fff;
+            animation: safety-pulse-stop 0.5s infinite;
+        }
+
+        @keyframes safety-pulse-warn {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.75;
+            }
+        }
+
+        @keyframes safety-pulse-stop {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+        }
+
+        .safety-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 8px #fff;
+        }
+
+        /* Safety card in grid */
+        .safety-card {
+            grid-column: 2 / 4;
+            grid-row: 3;
+        }
+
+        .safety-inner {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: 1fr 200px;
+            gap: 8px;
+        }
+
+        .safety-feed {
+            background: #000;
+            border-radius: 5px;
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .safety-feed img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .safety-feed canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .safety-noframe {
+            color: var(--muted);
+            font-size: 0.75em;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .safety-status-box {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .safety-state-indicator {
+            border-radius: 6px;
+            padding: 10px 12px;
+            text-align: center;
+            border: 2px solid var(--border2);
+            transition: all 0.3s;
+        }
+
+        .safety-state-indicator.clear {
+            border-color: var(--green);
+            background: var(--green-dim);
+        }
+
+        .safety-state-indicator.warn {
+            border-color: var(--orange);
+            background: var(--orange-dim);
+            animation: safety-pulse-warn 1s infinite;
+        }
+
+        .safety-state-indicator.stop {
+            border-color: var(--red);
+            background: var(--red-dim);
+            animation: safety-pulse-stop 0.5s infinite;
+        }
+
+        .safety-state-label {
+            font-family: 'Syne', sans-serif;
+            font-weight: 800;
+            font-size: 1.1em;
+            letter-spacing: 0.1em;
+        }
+
+        .safety-state-label.clear {
+            color: var(--green);
+        }
+
+        .safety-state-label.warn {
+            color: var(--orange);
+        }
+
+        .safety-state-label.stop {
+            color: var(--red);
+        }
+
+        .safety-state-desc {
+            font-size: 0.68em;
+            color: var(--muted);
+            margin-top: 3px;
+        }
+
+        .safety-metric {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.74em;
+        }
+
+        .safety-metric:last-child {
+            border-bottom: none;
+        }
+
+        .safety-zone-btn {
+            background: var(--bg);
+            border: 1px solid var(--border2);
+            color: var(--cyan);
+            padding: 5px 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7em;
+            width: 100%;
+            transition: all 0.15s;
+        }
+
+        .safety-zone-btn:hover {
+            background: var(--cyan-dim);
+            border-color: var(--cyan);
+        }
+
+        .safety-zone-btn.active {
+            background: var(--cyan-dim);
+            border-color: var(--cyan);
+        }
+
+        /* Zone drawing overlay */
+        #zone-draw-canvas {
+            position: absolute;
+            inset: 0;
+            cursor: crosshair;
+            z-index: 10;
+        }
+
+        #zone-draw-canvas.hidden {
+            display: none;
+            cursor: default;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ── SAFETY BANNER (상단 고정 경고띠) ── -->
+    <div id="safety-banner" class="safety-banner">
+        <div class="safety-dot" id="safety-banner-dot"></div>
+        <span id="safety-banner-text">⚠ 안전구역 침입 감지</span>
+        <span id="safety-banner-detail" style="font-size:0.82em; font-weight:400; opacity:0.85;"></span>
+    </div>
+
+    <!-- ── ESTOP OVERLAY ── -->
+    <div id="estop-overlay">
+        <div class="estop-box">
+            <div class="estop-title" id="estop-title">⛔ ROBOT STOPPED</div>
+            <div class="estop-reason" id="estop-reason">--</div>
+            <div class="estop-desc" id="estop-desc">현장을 확인한 후 아래 버튼을 누르세요.</div>
+            <div class="estop-actions">
+                <button class="btn-resume" id="btn-resume" onclick="sendResume()" style="display:none">▶ 작업 재개</button>
+                <button class="btn-restart" id="btn-restart" onclick="sendRestart()" style="display:none">↩ 처음부터
+                    재시작</button>
+                <button class="btn-close"
+                    onclick="document.getElementById('estop-overlay').style.display='none'">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── HEADER ── -->
+    <div class="header">
+        <div class="logo">
+            <div class="logo-dot"></div>
+            DOO<span>CUT</span>
+            <span
+                style="font-size:0.55em; color:var(--muted); font-weight:400; letter-spacing:0.06em; margin-left:4px;">M0609
+                DASHBOARD</span>
+        </div>
+        <div class="header-center" id="header-task">SYSTEM IDLE</div>
+        <div class="header-right">
+            <span class="badge badge-off" id="badge-fb">🔴 Firebase</span>
+            <span class="badge badge-idle" id="badge-robot">🤖 IDLE</span>
+            <span class="clock" id="clock">--:--:--</span>
+            <button class="estop-btn" onclick="sendEStop()">⏸ PAUSE</button>
+        </div>
+    </div>
+
+    <!-- ── GRID ── -->
+    <div class="grid">
+
+        <!-- KPI cards (row 1, 4 cols) -->
+        <div class="card kpi-card">
+            <div class="kpi-label">SCENE</div>
+            <div class="kpi-val kpi-idle" id="kpi-scene" style="font-size:1.3em; margin-top:5px;">--</div>
+        </div>
+        <div class="card kpi-card">
+            <div class="kpi-label">TARGET PROPS</div>
+            <div class="kpi-val kpi-running" id="kpi-props">0</div>
+        </div>
+        <div class="card kpi-card">
+            <div class="kpi-label">PICKED</div>
+            <div class="kpi-val kpi-done" id="kpi-picked">0</div>
+        </div>
+        <div class="card kpi-card">
+            <div class="kpi-label">ERRORS</div>
+            <div class="kpi-val kpi-error" id="kpi-error">0</div>
+        </div>
+
+        <!-- PIPELINE (col 1, rows 2-3) -->
+        <div class="card pipeline">
+            <div class="card-title">⚙ TASK PIPELINE</div>
+            <div class="scroll-area" id="pipeline-list">
+                <!-- populated by JS -->
+                <div id="pl-wake" class="pipeline-step">
+                    <div class="step-dot waiting" id="dot-wake"></div>
+                    <div>
+                        <div class="step-name waiting" id="nm-wake">1 · WAKE WORD</div>
+                        <div class="step-desc">"Hello Rokey" 감지 대기</div>
+                        <div class="step-time" id="tm-wake"></div>
+                    </div>
+                </div>
+                <div id="pl-stt" class="pipeline-step">
+                    <div class="step-dot waiting" id="dot-stt"></div>
+                    <div>
+                        <div class="step-name waiting" id="nm-stt">2 · STT</div>
+                        <div class="step-desc">Whisper 음성 → 텍스트</div>
+                        <div class="step-time" id="tm-stt"></div>
+                    </div>
+                </div>
+                <div id="pl-scene" class="pipeline-step">
+                    <div class="step-dot waiting" id="dot-scene"></div>
+                    <div>
+                        <div class="step-name waiting" id="nm-scene">3 · SCENE EXTRACT</div>
+                        <div class="step-desc">LLM / YAML 키워드 매칭</div>
+                        <div class="step-time" id="tm-scene"></div>
+                    </div>
+                </div>
+                <div id="pl-scan" class="pipeline-step">
+                    <div class="step-dot waiting" id="dot-scan"></div>
+                    <div>
+                        <div class="step-name waiting" id="nm-scan">4 · SCAN POSITION</div>
+                        <div class="step-desc">카메라 스캔 자세 이동</div>
+                        <div class="step-time" id="tm-scan"></div>
+                    </div>
+                </div>
+                <div id="pl-detect" class="pipeline-step">
+                    <div class="step-dot waiting" id="dot-detect"></div>
+                    <div>
+                        <div class="step-name waiting" id="nm-detect">5 · YOLO DETECT</div>
+                        <div class="step-desc">RealSense + 객체 탐지</div>
+                        <div class="step-time" id="tm-detect"></div>
+                    </div>
+                </div>
+                <div id="pl-pick" class="pipeline-step">
+                    <div class="step-dot waiting" id="dot-pick"></div>
+                    <div>
+                        <div class="step-name waiting" id="nm-pick">6 · PICK</div>
+                        <div class="step-desc">접근 → 하강 → 그리퍼 닫기</div>
+                        <div class="step-time" id="tm-pick"></div>
+                    </div>
+                </div>
+                <div id="pl-drop" class="pipeline-step">
+                    <div class="step-dot waiting" id="dot-drop"></div>
+                    <div>
+                        <div class="step-name waiting" id="nm-drop">7 · DROP</div>
+                        <div class="step-desc">전달 위치 이동 → 해제</div>
+                        <div class="step-time" id="tm-drop"></div>
+                    </div>
+                </div>
+                <div id="pl-home" class="pipeline-step">
+                    <div class="step-dot waiting" id="dot-home"></div>
+                    <div>
+                        <div class="step-name waiting" id="nm-home">8 · HOME</div>
+                        <div class="step-desc">복귀 (JReady)</div>
+                        <div class="step-time" id="tm-home"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VOICE PANEL -->
+        <div class="card voice-card">
+            <div class="card-title">🎙 VOICE PROCESSING</div>
+            <div class="scroll-area">
+                <div class="voice-state">
+                    <div class="mic-icon" id="mic-icon">🎙</div>
+                    <div>
+                        <div class="voice-status-text" id="voice-status">대기 중 (Wake word 감지 중...)</div>
+                        <div style="font-size:0.68em; color:var(--muted); margin-top:2px;">model: whisper-1 · wakeword:
+                            hello_rokey</div>
+                    </div>
+                </div>
+                <div style="font-size:0.68em; color:var(--muted); margin-bottom:3px;">STT RESULT</div>
+                <div class="voice-stt-result" id="stt-result">—</div>
+                <div style="font-size:0.68em; color:var(--muted); margin: 8px 0 3px;">SCENE</div>
+                <div class="scene-badge-row" id="scene-badges">
+                    <span class="scene-badge" id="sc-birthday">🎂 birthday</span>
+                    <span class="scene-badge" id="sc-beach">🏖 beach</span>
+                    <span class="scene-badge" id="sc-princess">👑 princess</span>
+                </div>
+                <div style="font-size:0.68em; color:var(--muted); margin: 8px 0 3px;">PROP LIST</div>
+                <div class="scene-badge-row" id="prop-badges">
+                    <span style="font-size:0.72em; color:var(--muted)">—</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- DETECTION PANEL -->
+        <div class="card detection-card">
+            <div class="card-title">👁 YOLO DETECTION (/get_3d_position)</div>
+            <div class="scroll-area">
+                <div class="detect-list" id="detect-list">
+                    <div style="font-size:0.75em; color:var(--muted); padding:8px 0;">탐지 결과 대기 중...</div>
+                </div>
+                <div style="margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px;">
+                    <div style="font-size:0.68em; color:var(--muted); margin-bottom:4px;">CLASSES (class_name_tool.json)
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:4px;" id="class-badges">
+                        <span class="scene-badge">0·pink</span>
+                        <span class="scene-badge">1·black</span>
+                        <span class="scene-badge">2·hat</span>
+                        <span class="scene-badge">3·wand</span>
+                        <span class="scene-badge">4·gun</span>
+                        <span class="scene-badge">5·crown</span>
+                        <span class="scene-badge">6·shovel</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROBOT STATUS (right col, rows 2-3) -->
+        <div class="card robot-status">
+            <div class="card-title">🤖 ROBOT STATUS</div>
+            <div class="scroll-area">
+                <div class="info-row"><span class="info-key">STATE</span><span class="info-val"
+                        id="info-state">--</span></div>
+                <div class="info-row"><span class="info-key">TASK</span><span class="info-val" id="info-task">--</span>
+                </div>
+                <div class="info-row"><span class="info-key">GRIPPER</span><span class="info-val"
+                        id="info-gripper">--</span></div>
+                <div class="info-row"><span class="info-key">PROGRESS</span><span class="info-val"><span
+                            id="info-pct">0</span>%</span></div>
+                <div class="info-row"><span class="info-key">STEP</span><span class="info-val"><span
+                            id="info-step">0</span>/<span id="info-total">0</span></span></div>
+                <div class="info-row"><span class="info-key">UPDATED</span><span class="info-val"
+                        id="info-updated">--</span></div>
+
+                <!-- Progress bar -->
+                <div style="margin: 8px 0;">
+                    <div style="background:var(--border); border-radius:3px; height:5px; overflow:hidden;">
+                        <div id="progress-bar"
+                            style="height:100%; width:0%; background:linear-gradient(90deg,var(--blue),var(--cyan)); border-radius:3px; transition:width 0.5s;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Joint values -->
+                <div style="font-size:0.68em; color:var(--muted); margin-bottom:4px;">JOINT ANGLES (°)</div>
+                <div class="joint-grid">
+                    <div class="joint-cell">
+                        <div class="joint-label">J1</div>
+                        <div class="joint-val" id="j1">0.0</div>
+                    </div>
+                    <div class="joint-cell">
+                        <div class="joint-label">J2</div>
+                        <div class="joint-val" id="j2">0.0</div>
+                    </div>
+                    <div class="joint-cell">
+                        <div class="joint-label">J3</div>
+                        <div class="joint-val" id="j3">0.0</div>
+                    </div>
+                    <div class="joint-cell">
+                        <div class="joint-label">J4</div>
+                        <div class="joint-val" id="j4">0.0</div>
+                    </div>
+                    <div class="joint-cell">
+                        <div class="joint-label">J5</div>
+                        <div class="joint-val" id="j5">0.0</div>
+                    </div>
+                    <div class="joint-cell">
+                        <div class="joint-label">J6</div>
+                        <div class="joint-val" id="j6">0.0</div>
+                    </div>
+                </div>
+
+                <div style="font-size:0.68em; color:var(--muted); margin-bottom:3px;">WAYPOINTS</div>
+                <div class="info-row" style="font-size:0.7em;"><span class="info-key">SCAN</span><span
+                        style="color:var(--muted); font-size:0.9em;">[-180,-20,90,0,90,0]</span></div>
+                <div class="info-row" style="font-size:0.7em;"><span class="info-key">DROP</span><span
+                        style="color:var(--muted); font-size:0.9em;">[-90,-10,90,0,90,0]</span></div>
+                <div class="info-row" style="font-size:0.7em;"><span class="info-key">HOME</span><span
+                        style="color:var(--muted); font-size:0.9em;">[0,0,90,0,90,0]</span></div>
+
+                <div class="ctrl-grid">
+                    <button class="ctrl-btn blue" onclick="sendCommand('move_home')">🏠 HOME</button>
+                    <button class="ctrl-btn orange" onclick="sendCommand('gripper_open')">🤏 OPEN</button>
+                    <button class="ctrl-btn orange" onclick="sendCommand('gripper_close')">✊ CLOSE</button>
+                    <button class="ctrl-btn" onclick="sendCommand('reset')">↩ RESET</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SAFETY MONITOR (col 2-3, row 3) — 기존 CCTV 카드 교체 -->
+        <div class="card safety-card">
+            <div
+                style="display:flex; justify-content:space-between; align-items:center; flex-shrink:0; margin-bottom:5px;">
+                <div class="card-title" style="margin:0;border:0;padding:0;">
+                    🛡 SAFETY MONITOR &nbsp;
+                    <span class="cctv-rec" id="safety-rec"
+                        style="background:var(--green); box-shadow:0 0 6px var(--green);"></span>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <span id="safety-speed-badge"
+                        style="display:none; font-size:0.7em; padding:2px 8px; border-radius:4px; background:var(--orange-dim); color:var(--orange); border:1px solid var(--orange);">⚡
+                        SLOW MODE</span>
+                    <div style="font-size:0.68em; color:var(--muted);" id="safety-time">--:--:--</div>
+                </div>
+            </div>
+            <div class="safety-inner">
+                <!-- 카메라 피드 + 존 드로잉 -->
+                <div style="display:flex; flex-direction:column; gap:5px; min-height:0;">
+                    <div class="safety-feed" style="flex:1; min-height:0;" id="safety-feed-box">
+                        <img id="safety-img" src="" alt="" style="display:none;"
+                            onerror="this.style.display='none'; document.getElementById('safety-noframe').style.display='flex';"
+                            onload="this.style.display='block'; document.getElementById('safety-noframe').style.display='none';">
+                        <div id="safety-noframe" class="safety-noframe">
+                            📷 안전 카메라 미연결<br>
+                            <span style="font-size:0.85em; margin-top:6px; display:block;">
+                                아래 URL 입력 후 연결하거나<br>safety_monitor 노드를 실행하세요
+                            </span>
+                        </div>
+                        <!-- 존 오버레이 캔버스 (클릭으로 구역 설정) -->
+                        <canvas id="zone-draw-canvas" class="hidden"></canvas>
+                        <!-- 감지 오버레이 캔버스 (읽기 전용) -->
+                        <canvas id="zone-display-canvas"
+                            style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
+                        <!-- HUD 오버레이 -->
+                        <div class="cctv-overlay bl" id="safety-feed-label">📍 SAFETY CAM · TOPVIEW</div>
+                        <div class="cctv-overlay tr" id="safety-feed-state" style="color:var(--green);">● CLEAR</div>
+                    </div>
+                    <div style="display:flex; gap:4px; flex-shrink:0;">
+                        <input type="text" id="safety-url" placeholder="http://localhost:5001/safety_feed"
+                            value="http://localhost:5001/safety_feed"
+                            style="flex:1; background:var(--bg); border:1px solid var(--border2); border-radius:4px; color:var(--text); padding:3px 7px; font-family:'JetBrains Mono',monospace; font-size:0.72em;">
+                        <button class="ctrl-btn blue" onclick="connectSafetyCam()" style="font-size:0.72em;">연결</button>
+                        <button class="ctrl-btn" onclick="disconnectSafetyCam()" style="font-size:0.72em;">중지</button>
+                    </div>
+                </div>
+
+                <!-- 우측: 상태 패널 + 존 설정 -->
+                <div class="safety-status-box">
+                    <!-- 현재 상태 인디케이터 -->
+                    <div class="safety-state-indicator clear" id="safety-state-box">
+                        <div class="safety-state-label clear" id="safety-state-label">✅ CLEAR</div>
+                        <div class="safety-state-desc" id="safety-state-desc">안전구역 정상</div>
+                    </div>
+
+                    <!-- 메트릭 -->
+                    <div class="safety-metric">
+                        <span style="color:var(--muted);">INTRUSION</span>
+                        <span style="color:var(--cyan);" id="safety-intrusion-area">0 px</span>
+                    </div>
+                    <div class="safety-metric">
+                        <span style="color:var(--muted);">ALERT COUNT</span>
+                        <span style="color:var(--red);" id="safety-alert-count">0</span>
+                    </div>
+                    <div class="safety-metric">
+                        <span style="color:var(--muted);">ROBOT SPEED</span>
+                        <span id="safety-robot-speed" style="color:var(--green);">100%</span>
+                    </div>
+                    <div class="safety-metric">
+                        <span style="color:var(--muted);">ZONE POINTS</span>
+                        <span id="safety-zone-pts" style="color:var(--muted);">미설정</span>
+                    </div>
+
+                    <!-- 구역 설정 버튼 -->
+                    <div style="font-size:0.65em; color:var(--muted); margin-top:4px; margin-bottom:2px;">ZONE SETUP
+                    </div>
+                    <button class="safety-zone-btn" id="btn-zone-draw" onclick="startZoneDraw()">✏ 구역 그리기 (클릭)</button>
+                    <button class="safety-zone-btn" onclick="confirmZone()"
+                        style="color:var(--green); border-color:var(--green);" id="btn-zone-confirm"
+                        style="display:none;">✔ 구역 확정</button>
+                    <button class="safety-zone-btn" onclick="clearZone()"
+                        style="color:var(--red); border-color:var(--red);">✕ 구역 초기화</button>
+
+                    <!-- 임계값 조정 -->
+                    <div style="font-size:0.65em; color:var(--muted); margin-top:4px; margin-bottom:2px;">THRESHOLD
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+                        <div>
+                            <div style="font-size:0.62em; color:var(--yellow);">WARN (px)</div>
+                            <input type="number" id="thresh-warn" value="3000" min="500" max="20000"
+                                style="width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:3px; color:var(--yellow); padding:2px 4px; font-size:0.72em; font-family:'JetBrains Mono',monospace;">
+                        </div>
+                        <div>
+                            <div style="font-size:0.62em; color:var(--red);">STOP (px)</div>
+                            <input type="number" id="thresh-stop" value="8000" min="1000" max="50000"
+                                style="width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:3px; color:var(--red); padding:2px 4px; font-size:0.72em; font-family:'JetBrains Mono',monospace;">
+                        </div>
+                    </div>
+                    <button class="safety-zone-btn" onclick="pushThresholds()" style="margin-top:2px;">↑ 임계값 전송</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- LOG ROW -->
+        <div class="card log-card">
+            <div
+                style="display:flex; align-items:center; justify-content:space-between; flex-shrink:0; margin-bottom:4px;">
+                <div class="card-title" style="margin:0;border:0;padding:0;">📟 SYSTEM LOG</div>
+                <div class="toolbar-row" style="margin:0;">
+                    <button class="ctrl-btn" style="font-size:0.7em;" onclick="injectTestRun()">▶ 테스트 실행</button>
+                    <button class="ctrl-btn red" style="font-size:0.7em;" onclick="clearRobotStatus()">🗑 상태
+                        초기화</button>
+                </div>
+            </div>
+            <div class="scroll-area" id="log-area" style="display:flex; flex-direction:column-reverse; gap:1px;">
+                <div class="log-line">[ SYSTEM READY ]</div>
+            </div>
+        </div>
+
+        <!-- RAW DB -->
+        <div class="card db-raw-card">
+            <div class="card-title">💾 RAW DB</div>
+            <pre class="raw-db" id="raw-db">{}</pre>
+        </div>
+
+    </div>
+
+    <!-- Firebase v8 compat -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <script>
+        // ── FIREBASE CONFIG ──────────────────────────────────────────────────────────
+        // ⚠️  아래 값을 본인의 Firebase 프로젝트 설정으로 교체하세요.
+        const firebaseConfig = {
+            apiKey: "AIzaSyAocmZfNt2FxWMl0-jFa6vXlFHlvtyGG_k",
+            authDomain: "rokey-coop2.firebaseapp.com",
+            databaseURL: "https://rokey-coop2-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "rokey-coop2",
+            storageBucket: "rokey-coop2.firebasestorage.app",
+            messagingSenderId: "59246294619",
+            appId: "1:59246294619:web:c8009c6ade6807a7ddf17e"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // ── CLOCK ────────────────────────────────────────────────────────────────────
+        setInterval(() => {
+            const t = new Date().toTimeString().slice(0, 8);
+            document.getElementById('clock').textContent = t;
+            const c2 = document.getElementById('cctv-clock2');
+            if (c2) c2.textContent = t;
+            const ct = document.getElementById('cctv-time');
+            if (ct) ct.textContent = t;
+        }, 1000);
+
+        // ── FIREBASE CONNECT STATUS ──────────────────────────────────────────────────
+        db.ref('.info/connected').on('value', snap => {
+            const el = document.getElementById('badge-fb');
+            if (snap.val()) { el.textContent = '🟢 Firebase'; el.className = 'badge badge-on'; }
+            else { el.textContent = '🔴 Firebase'; el.className = 'badge badge-off'; }
+        });
+
+        // ── ROBOT STATUS ─────────────────────────────────────────────────────────────
+        db.ref('robot_status').on('value', snap => {
+            const s = snap.val() || {};
+            const state = (s.state || 'idle').toLowerCase();
+
+            // header center
+            document.getElementById('header-task').textContent =
+                s.current_task ? s.current_task.toUpperCase() : 'SYSTEM IDLE';
+
+            // badge
+            const rb = document.getElementById('badge-robot');
+            if (state === 'idle') {
+                rb.textContent = '🤖 IDLE'; rb.className = 'badge badge-idle';
+            } else if (state === 'moving' || state === 'running') {
+                rb.textContent = '🤖 RUNNING'; rb.className = 'badge badge-running';
+            } else {
+                rb.textContent = '🤖 ' + state.toUpperCase(); rb.className = 'badge badge-error';
+            }
+
+            // estop overlay
+            const overlay = document.getElementById('estop-overlay');
+            if (state === 'collision' || state === 'error') {
+                overlay.style.display = 'flex';
+                overlay.style.background = 'rgba(150,20,20,0.88)';
+                document.getElementById('estop-title').textContent = '⛔ 외력 감지 / 오류';
+                document.getElementById('estop-reason').textContent = s.current_task || '로봇이 이상 상태를 감지했습니다.';
+                document.getElementById('estop-desc').textContent = '현장을 확인 후 아래 버튼을 눌러 재시작하세요.';
+                document.getElementById('btn-resume').style.display = 'none';
+                document.getElementById('btn-restart').style.display = 'inline-block';
+            } else if (state === 'paused') {
+                overlay.style.display = 'flex';
+                overlay.style.background = 'rgba(120,80,0,0.88)';
+                document.getElementById('estop-title').textContent = '⏸ 일시 정지';
+                document.getElementById('estop-reason').textContent = '관리자에 의해 정지됨';
+                document.getElementById('estop-desc').textContent = '재개 버튼을 누르면 멈춘 부분부터 이어서 진행합니다.';
+                document.getElementById('btn-resume').style.display = 'inline-block';
+                document.getElementById('btn-restart').style.display = 'none';
+            } else {
+                overlay.style.display = 'none';
+            }
+
+            // info panel
+            document.getElementById('info-state').textContent = state.toUpperCase();
+            document.getElementById('info-task').textContent = s.current_task || '--';
+            document.getElementById('info-gripper').textContent = (s.gripper || '--').toUpperCase();
+            document.getElementById('info-pct').textContent = s.progress || 0;
+            document.getElementById('info-step').textContent = s.step_index || 0;
+            document.getElementById('info-total').textContent = s.total_steps || 0;
+
+            const pct = s.progress || 0;
+            const bar = document.getElementById('progress-bar');
+            bar.style.width = pct + '%';
+            bar.style.background = pct >= 100
+                ? 'linear-gradient(90deg,#22c55e,#4ade80)'
+                : 'linear-gradient(90deg,#3b82f6,#06b6d4)';
+
+            if (s.last_update) {
+                const sec = Math.floor(Date.now() / 1000 - s.last_update);
+                document.getElementById('info-updated').textContent = sec + 's ago';
+            }
+
+            // pipeline steps
+            updatePipeline(s);
+
+            // joint positions
+            const jp = s.joint_positions || [];
+            for (let i = 0; i < 6; i++) {
+                const el = document.getElementById('j' + (i + 1));
+                if (el) el.textContent = (jp[i] || 0).toFixed(1) + '°';
+            }
+            if (window._urdfUpdateJoints) window._urdfUpdateJoints(jp);
+
+            // KPI
+            const kpiProps = document.getElementById('kpi-props');
+            const kpiPicked = document.getElementById('kpi-picked');
+            if (s.prop_list) kpiProps.textContent = s.prop_list.length || 0;
+            if (s.picked_count !== undefined) kpiPicked.textContent = s.picked_count;
+
+            // voice / scene
+            if (s.scene) {
+                document.getElementById('kpi-scene').textContent = s.scene.toUpperCase();
+                // activate scene badge
+                ['birthday', 'beach', 'princess'].forEach(sc => {
+                    const el = document.getElementById('sc-' + sc);
+                    if (el) el.className = 'scene-badge' + (sc === s.scene ? ' active' : '');
+                });
+            }
+            if (s.stt_result) document.getElementById('stt-result').textContent = s.stt_result;
+            if (s.prop_list) {
+                const pb = document.getElementById('prop-badges');
+                pb.innerHTML = s.prop_list.map((p, i) => {
+                    const picked = i < (s.picked_count || 0);
+                    return `<span class="prop-badge${picked ? ' picked' : ''}">${picked ? '✅' : '⏳'} ${p}</span>`;
+                }).join('');
+            }
+
+            // voice mic state
+            const mic = document.getElementById('mic-icon');
+            const vs = document.getElementById('voice-status');
+            if (state === 'wakeup') {
+                mic.className = 'mic-icon wakeup'; vs.textContent = '🟠 Wake word 감지됨!';
+            } else if (state === 'listening') {
+                mic.className = 'mic-icon listening'; vs.textContent = '🔴 음성 녹음 중 (5초)...';
+            } else {
+                mic.className = 'mic-icon'; vs.textContent = '대기 중 (Wake word 감지 중...)';
+            }
+
+            // detection results
+            if (s.detections) {
+                renderDetections(s.detections, s.current_target);
+            }
+
+            // errors
+            if (s.error_count !== undefined) document.getElementById('kpi-error').textContent = s.error_count;
+
+            // log
+            if (s.step_log && s.step_log.length) appendLogs(s.step_log);
+        });
+
+        // ── PIPELINE ─────────────────────────────────────────────────────────────────
+        const STEPS = ['wake', 'stt', 'scene', 'scan', 'detect', 'pick', 'drop', 'home'];
+        let _lastLog = [];
+
+        function updatePipeline(s) {
+            const current = s.pipeline_step || '';
+            const done = s.pipeline_done || [];
+            STEPS.forEach(key => {
+                const dot = document.getElementById('dot-' + key);
+                const nm = document.getElementById('nm-' + key);
+                if (!dot || !nm) return;
+                if (done.includes(key)) {
+                    dot.className = 'step-dot done';
+                    nm.className = 'step-name done';
+                } else if (key === current) {
+                    dot.className = 'step-dot active';
+                    nm.className = 'step-name active';
+                } else {
+                    dot.className = 'step-dot waiting';
+                    nm.className = 'step-name waiting';
+                }
+                const tm = document.getElementById('tm-' + key);
+                if (tm && s.pipeline_times && s.pipeline_times[key]) {
+                    tm.textContent = s.pipeline_times[key];
+                }
+            });
+        }
+
+        // ── DETECTION RENDER ─────────────────────────────────────────────────────────
+        function renderDetections(detections, target) {
+            const list = document.getElementById('detect-list');
+            if (!detections || !detections.length) {
+                list.innerHTML = '<div style="font-size:0.75em; color:var(--muted); padding:8px 0;">탐지 결과 없음</div>';
+                return;
+            }
+            list.innerHTML = detections.slice(0, 8).map(d => {
+                const isTarget = d.label === target;
+                const xyz = d.position ? `[${d.position.map(v => v.toFixed(0)).join(', ')}]mm` : '--';
+                return `<div class="detect-item${isTarget ? ' target' : ''}">
+            <div>
+                <span class="detect-label">${d.label}</span>
+                <span class="detect-conf"> ${(d.confidence * 100).toFixed(0)}%</span>
+            </div>
+            <div>
+                <span class="detect-pos">${xyz}</span>
+                ${isTarget ? '<span class="detect-target-flag"> ◀ TARGET</span>' : ''}
+            </div>
+        </div>`;
+            }).join('');
+        }
+
+        // ── LOG ───────────────────────────────────────────────────────────────────────
+        let _logSet = new Set();
+        function appendLogs(logs) {
+            const area = document.getElementById('log-area');
+            logs.forEach(l => {
+                if (_logSet.has(l)) return;
+                _logSet.add(l);
+                const cls = l.startsWith('✅') ? 'ok' : l.startsWith('❌') ? 'err' :
+                    l.startsWith('🛑') ? 'err' : l.startsWith('🎙') ? 'scene' :
+                        l.startsWith('🎯') ? 'pick' : l.startsWith('⚠') ? 'warn' : 'info';
+                const ts = new Date().toTimeString().slice(0, 8);
+                const div = document.createElement('div');
+                div.className = 'log-line ' + cls;
+                div.textContent = `[${ts}] ${l}`;
+                area.insertBefore(div, area.firstChild);
+            });
+            // keep max 200 lines
+            while (area.children.length > 200) area.removeChild(area.lastChild);
+        }
+
+        function addLog(msg, cls = 'info') {
+            const area = document.getElementById('log-area');
+            const ts = new Date().toTimeString().slice(0, 8);
+            const div = document.createElement('div');
+            div.className = 'log-line ' + cls;
+            div.textContent = `[${ts}] ${msg}`;
+            area.insertBefore(div, area.firstChild);
+        }
+
+        // ── RAW DB ────────────────────────────────────────────────────────────────────
+        db.ref('/').on('value', snap => {
+            document.getElementById('raw-db').textContent =
+                JSON.stringify(snap.val() || {}, null, 2);
+        });
+
+        // ── COMMANDS ──────────────────────────────────────────────────────────────────
+        function sendCommand(type) {
+            db.ref('command').set({ type, timestamp: Math.floor(Date.now() / 1000) });
+            addLog(`→ CMD: ${type}`, 'warn');
+        }
+
+        function sendEStop() { if (confirm('⏸ 로봇을 일시 정지하시겠습니까?')) sendCommand('pause'); }
+        function sendResume() { sendCommand('resume'); }
+        function sendRestart() {
+            if (confirm('충돌 원인이 제거되었습니까?\n처음부터 재시작합니다.'))
+                sendCommand('reset_and_restart');
+        }
+
+        function injectTestRun() {
+            const payload = {
+                timestamp: Math.floor(Date.now() / 1000),
+                scene: 'beach',
+                prop_list: ['gun', 'shovel', 'black'],
+                status: 'pending'
+            };
+            db.ref('robot_status').update(payload);
+            addLog('🧪 Test run injected → scene:beach', 'warn');
+        }
+
+        function clearRobotStatus() {
+            if (confirm('robot_status를 초기화할까요?')) {
+                db.ref('robot_status').set({ state: 'idle', last_update: Math.floor(Date.now() / 1000) });
+                _logSet.clear();
+                addLog('↩ robot_status cleared', 'warn');
+            }
+        }
+
+        // ── SAFETY CAMERA ──────────────────────────────────────────────────────────
+        let _safetyAlertCount = 0;
+        let _zonePoints = [];        // [{x,y}, ...]  정규화 좌표 (0~1)
+        let _zoneDrawing = false;
+        let _safetyTimer = null;
+
+        // Firebase safety_status 구독
+        db.ref('safety_status').on('value', snap => {
+            const s = snap.val() || {};
+            updateSafetyUI(s.state || 'CLEAR', s);
+        });
+
+        function updateSafetyUI(state, data) {
+            const stateBox = document.getElementById('safety-state-box');
+            const stateLabel = document.getElementById('safety-state-label');
+            const stateDesc = document.getElementById('safety-state-desc');
+            const feedState = document.getElementById('safety-feed-state');
+            const speedBadge = document.getElementById('safety-speed-badge');
+            const speedEl = document.getElementById('safety-robot-speed');
+            const banner = document.getElementById('safety-banner');
+            const bannerText = document.getElementById('safety-banner-text');
+            const bannerDetail = document.getElementById('safety-banner-detail');
+            const safetyRec = document.getElementById('safety-rec');
+
+            // 상태별 UI 업데이트
+            stateBox.className = 'safety-state-indicator ' + state.toLowerCase();
+            stateLabel.className = 'safety-state-label ' + state.toLowerCase();
+
+            if (state === 'CLEAR') {
+                stateLabel.textContent = '✅ CLEAR';
+                stateDesc.textContent = '안전구역 정상';
+                feedState.textContent = '● CLEAR';
+                feedState.style.color = 'var(--green)';
+                speedBadge.style.display = 'none';
+                speedEl.textContent = '100%';
+                speedEl.style.color = 'var(--green)';
+                banner.className = 'safety-banner';
+                safetyRec.style.background = 'var(--green)';
+                safetyRec.style.boxShadow = '0 0 6px var(--green)';
+            } else if (state === 'WARN') {
+                stateLabel.textContent = '⚠ WARN';
+                stateDesc.textContent = '침입 감지 — 속도 10%';
+                feedState.textContent = '⚠ WARN';
+                feedState.style.color = 'var(--orange)';
+                speedBadge.style.display = 'inline';
+                speedEl.textContent = '10%';
+                speedEl.style.color = 'var(--orange)';
+                banner.className = 'safety-banner warn';
+                bannerText.textContent = '⚠ 안전구역 침입 감지 — 로봇 속도 10%로 감속';
+                bannerDetail.textContent = data.intrusion_area ? `(${data.intrusion_area}px)` : '';
+                safetyRec.style.background = 'var(--orange)';
+                safetyRec.style.boxShadow = '0 0 8px var(--orange)';
+                _safetyAlertCount++;
+                document.getElementById('safety-alert-count').textContent = _safetyAlertCount;
+                addLog(`⚠ SAFETY WARN: 침입감지 ${data.intrusion_area || '?'}px`, 'warn');
+            } else if (state === 'STOP') {
+                stateLabel.textContent = '⛔ STOP';
+                stateDesc.textContent = '로봇 일시정지!';
+                feedState.textContent = '⛔ STOP';
+                feedState.style.color = 'var(--red)';
+                speedBadge.style.display = 'inline';
+                speedBadge.style.background = 'var(--red-dim)';
+                speedBadge.style.color = 'var(--red)';
+                speedBadge.style.borderColor = 'var(--red)';
+                speedBadge.textContent = '⛔ STOPPED';
+                speedEl.textContent = '0%';
+                speedEl.style.color = 'var(--red)';
+                banner.className = 'safety-banner stop';
+                bannerText.textContent = '⛔ 로봇 정지! 안전구역 내 침입 — 즉시 대피하세요';
+                bannerDetail.textContent = data.intrusion_area ? `(${data.intrusion_area}px)` : '';
+                safetyRec.style.background = 'var(--red)';
+                safetyRec.style.boxShadow = '0 0 12px var(--red)';
+                _safetyAlertCount++;
+                document.getElementById('safety-alert-count').textContent = _safetyAlertCount;
+                addLog(`⛔ SAFETY STOP: 로봇 정지 ${data.intrusion_area || '?'}px`, 'err');
+
+                // E-STOP 오버레이도 표시
+                const overlay = document.getElementById('estop-overlay');
+                overlay.style.display = 'flex';
+                overlay.style.background = 'rgba(150,20,20,0.88)';
+                document.getElementById('estop-title').textContent = '⛔ 안전구역 침입 감지 — 로봇 정지';
+                document.getElementById('estop-reason').textContent = `침입 면적: ${data.intrusion_area || '?'}px | 구역에서 손/몸을 빼주세요`;
+                document.getElementById('estop-desc').textContent = '안전구역에서 침입이 감지되어 로봇이 정지되었습니다.\n구역에서 나온 후 아래 버튼을 누르세요.';
+                document.getElementById('btn-resume').style.display = 'inline-block';
+                document.getElementById('btn-restart').style.display = 'none';
+            }
+
+            if (data.intrusion_area !== undefined) {
+                document.getElementById('safety-intrusion-area').textContent = data.intrusion_area + ' px';
+            }
+        }
+
+        function connectSafetyCam() {
+            const url = document.getElementById('safety-url').value.trim();
+            const img = document.getElementById('safety-img');
+            if (!url) { alert('스트림 URL을 입력하세요'); return; }
+            img.src = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+            addLog(`📷 Safety cam 연결: ${url}`, 'info');
+            // 주기적으로 프레임 갱신 (mjpeg이 아닌 경우 대비)
+            if (_safetyTimer) clearInterval(_safetyTimer);
+            _safetyTimer = setInterval(() => {
+                if (img.style.display !== 'none') {
+                    img.src = url + '?t=' + Date.now();
+                }
+            }, 1000);
+        }
+
+        function disconnectSafetyCam() {
+            const img = document.getElementById('safety-img');
+            img.src = ''; img.style.display = 'none';
+            document.getElementById('safety-noframe').style.display = 'flex';
+            if (_safetyTimer) { clearInterval(_safetyTimer); _safetyTimer = null; }
+        }
+
+        // ── 안전구역 드로잉 ───────────────────────────────────────────────────
+        const _zoneCanvas = document.getElementById('zone-draw-canvas');
+        const _zoneDispCvs = document.getElementById('zone-display-canvas');
+        let _imgNaturalW = 640, _imgNaturalH = 480;
+
+        function startZoneDraw() {
+            _zoneDrawing = true;
+            _zonePoints = [];
+            _zoneCanvas.classList.remove('hidden');
+            document.getElementById('btn-zone-draw').classList.add('active');
+            document.getElementById('btn-zone-confirm').style.display = 'block';
+            addLog('✏ 안전구역 드로잉 시작 (캔버스 클릭 → Enter/확정)', 'info');
+            _renderZoneCanvas();
+        }
+
+        function confirmZone() {
+            if (_zonePoints.length < 3) {
+                alert('최소 3개의 꼭짓점을 찍어주세요');
+                return;
+            }
+            _zoneDrawing = false;
+            _zoneCanvas.classList.add('hidden');
+            document.getElementById('btn-zone-draw').classList.remove('active');
+            document.getElementById('btn-zone-confirm').style.display = 'none';
+
+            // Firebase에 저장
+            db.ref('safety_zone').set({
+                polygon: _zonePoints,
+                updated: Math.floor(Date.now() / 1000)
+            });
+
+            // ROS 브리지 서버로도 전송 (safety_monitor 노드에 전달)
+            _publishZoneToRos(_zonePoints);
+
+            document.getElementById('safety-zone-pts').textContent = _zonePoints.length + '개 꼭짓점';
+            addLog(`✅ 안전구역 확정: ${_zonePoints.length}개 꼭짓점`, 'ok');
+        }
+
+        function clearZone() {
+            _zonePoints = [];
+            _zoneDrawing = false;
+            _zoneCanvas.classList.add('hidden');
+            document.getElementById('btn-zone-draw').classList.remove('active');
+            document.getElementById('btn-zone-confirm').style.display = 'none';
+            document.getElementById('safety-zone-pts').textContent = '미설정';
+            db.ref('safety_zone').remove();
+            _publishZoneToRos([]);
+            _renderZoneDisplay([]);
+            addLog('✕ 안전구역 초기화', 'warn');
+        }
+
+        function pushThresholds() {
+            const warnPx = parseInt(document.getElementById('thresh-warn').value) || 3000;
+            const stopPx = parseInt(document.getElementById('thresh-stop').value) || 8000;
+            db.ref('safety_config').set({ warn_area_px: warnPx, stop_area_px: stopPx });
+            addLog(`↑ 임계값 전송: WARN=${warnPx}px STOP=${stopPx}px`, 'info');
+        }
+
+        // ROS HTTP 브리지를 통해 zone 전달 (rosbridge_server 또는 별도 HTTP endpoint)
+        function _publishZoneToRos(points) {
+            // 픽셀 좌표로 변환 (정규화 → 실제 이미지 해상도)
+            const box = document.getElementById('safety-feed-box').getBoundingClientRect();
+            const pixPts = points.map(p => [
+                Math.round(p.x * 640),
+                Math.round(p.y * 480)
+            ]);
+            fetch('http://localhost:5001/set_zone', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ polygon: pixPts })
+            }).catch(() => { }); // 서버 없으면 무시
+        }
+
+        // 드로잉 캔버스 클릭 핸들러
+        _zoneCanvas.addEventListener('click', e => {
+            if (!_zoneDrawing) return;
+            const rect = _zoneCanvas.getBoundingClientRect();
+            const nx = (e.clientX - rect.left) / rect.width;
+            const ny = (e.clientY - rect.top) / rect.height;
+            _zonePoints.push({ x: nx, y: ny });
+            _renderZoneCanvas();
+        });
+        _zoneCanvas.addEventListener('dblclick', e => { if (_zoneDrawing) confirmZone(); });
+
+        function _renderZoneCanvas() {
+            const cvs = _zoneCanvas;
+            const box = document.getElementById('safety-feed-box');
+            cvs.width = box.clientWidth;
+            cvs.height = box.clientHeight;
+            const ctx = cvs.getContext('2d');
+            ctx.clearRect(0, 0, cvs.width, cvs.height);
+            if (_zonePoints.length === 0) return;
+
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 3]);
+            ctx.beginPath();
+            _zonePoints.forEach((p, i) => {
+                const px = p.x * cvs.width;
+                const py = p.y * cvs.height;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+            ctx.stroke();
+            // 점
+            _zonePoints.forEach((p, i) => {
+                ctx.fillStyle = i === 0 ? '#facc15' : '#fff';
+                ctx.beginPath();
+                ctx.arc(p.x * cvs.width, p.y * cvs.height, 5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            // 안내 텍스트
+            ctx.setLineDash([]);
+            ctx.fillStyle = 'rgba(250,204,21,0.9)';
+            ctx.font = '12px JetBrains Mono';
+            ctx.fillText(`${_zonePoints.length}pts — 더블클릭 또는 확정 버튼`, 8, cvs.height - 10);
+        }
+
+        function _renderZoneDisplay(points) {
+            const cvs = _zoneDispCvs;
+            const box = document.getElementById('safety-feed-box');
+            cvs.width = box.clientWidth;
+            cvs.height = box.clientHeight;
+            const ctx = cvs.getContext('2d');
+            ctx.clearRect(0, 0, cvs.width, cvs.height);
+            if (!points || points.length < 3) return;
+
+            ctx.strokeStyle = 'rgba(34,197,94,0.8)';
+            ctx.lineWidth = 2;
+            ctx.fillStyle = 'rgba(34,197,94,0.08)';
+            ctx.beginPath();
+            points.forEach((p, i) => {
+                const px = p.x * cvs.width;
+                const py = p.y * cvs.height;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        // Firebase zone 로드 시 display canvas에 렌더링
+        db.ref('safety_zone').on('value', snap => {
+            const z = snap.val();
+            if (z && z.polygon && z.polygon.length >= 3) {
+                _zonePoints = z.polygon;
+                document.getElementById('safety-zone-pts').textContent = z.polygon.length + '개 꼭짓점';
+                _renderZoneDisplay(z.polygon);
+            }
+        });
+
+        // 창 크기 변경 시 캔버스 재렌더링
+        window.addEventListener('resize', () => {
+            if (_zonePoints.length > 0) _renderZoneDisplay(_zonePoints);
+        });
+
+        // ── CCTV (기존 호환 — 이제 safety cam이 대체) ───────────────────────
+        function connectCctv() { connectSafetyCam(); }
+        function disconnectCctv() { disconnectSafetyCam(); }
+
+        window.addEventListener('load', () => setTimeout(connectSafetyCam, 600));
+    </script>
+
+    <!-- ── THREE.js URDF VIEWER ── -->
+    <script type="importmap">
+{
+  "imports": {
+    "three": "https://esm.sh/three@0.155.0",
+    "three/": "https://esm.sh/three@0.155.0/"
+  }
+}
+</script>
+    <script type="module">
+        import * as THREE from "https://esm.sh/three@0.155.0";
+        import { OrbitControls } from 'https://esm.sh/three@0.155.0/examples/jsm/controls/OrbitControls.js';
+        import { ColladaLoader } from 'https://esm.sh/three@0.155.0/examples/jsm/loaders/ColladaLoader.js';
+        import { STLLoader } from 'https://esm.sh/three@0.155.0/examples/jsm/loaders/STLLoader.js';
+        import URDFLoader from 'https://esm.sh/urdf-loader@0.12.2?deps=three@0.155.0';
+
+        // ── 메쉬 서버 베이스 URL ──────────────────────────────────────────────────────
+        // 아래 명령으로 메쉬 파일 서버 실행:
+        // cd ~/ros2_ws/src/DoosanBootcampCol2/dsr_description2 && python3 -m http.server 8080
+        const MESH_SERVER = 'http://localhost:8080';
+
+        // package://패키지명/경로 → http://localhost:8080/경로 변환
+        // http.server 루트 = dsr_description2 폴더 기준
+        const PKG_MAP = {
+            'dsr_description2': '',
+            'realsense2_description': '/realsense2_description',
+        };
+
+        function resolveMeshUrl(path) {
+            if (path.startsWith('http')) return path;
+            const m = path.match(/^package:\/\/([^/]+)\/(.+)$/);
+            if (m) {
+                const base = PKG_MAP[m[1]] ?? ('/' + m[1]);
+                return MESH_SERVER + base + '/' + m[2];
+            }
+            return path.startsWith('/') ? MESH_SERVER + path : MESH_SERVER + '/' + path;
+        }
+
+        // ── 재질 팔레트 (URDF material name 기반) ────────────────────────────────────
+        const MAT = {
+            grey: new THREE.MeshPhongMaterial({ color: 0x7a8a9a, shininess: 60 }),
+            light_grey: new THREE.MeshPhongMaterial({ color: 0xb0bec5, shininess: 80 }),
+            black: new THREE.MeshPhongMaterial({ color: 0x212121, shininess: 30 }),
+            blue: new THREE.MeshPhongMaterial({ color: 0x3b82f6, shininess: 80 }),
+            default: new THREE.MeshPhongMaterial({ color: 0x607080, shininess: 50 }),
+        };
+
+        function matFromPath(path) {
+            const name = path.split('/').pop().replace('.stl', '').toLowerCase();
+            if (name.includes('finger_tip') || name.includes('black')) return MAT.black.clone();
+            if (name.includes('body')) return MAT.light_grey.clone();
+            if (name.includes('bracket') || name.includes('arm')) return MAT.grey.clone();
+            return MAT.default.clone();
+        }
+
+        // ── Scene 설정 ────────────────────────────────────────────────────────────────
+        const box = document.getElementById('viewer3d');
+        if (!box) { /* URDF viewer 패널 없음 — safety card가 해당 위치 사용 */ }
+        if (box) {
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x06080f);
+
+            const camera = new THREE.PerspectiveCamera(50, box.clientWidth / Math.max(box.clientHeight, 1), 0.01, 100);
+            camera.position.set(1.2, 1.0, 1.2);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(box.clientWidth, box.clientHeight);
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            renderer.shadowMap.enabled = true;
+            box.appendChild(renderer.domElement);
+
+            const controls = new OrbitControls(camera, renderer.domElement);
+            controls.target.set(0, 0.4, 0); controls.update();
+            controls.enableDamping = true; controls.dampingFactor = 0.08;
+
+            // 조명
+            scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+            const dl = new THREE.DirectionalLight(0xffffff, 0.8);
+            dl.position.set(3, 5, 3); dl.castShadow = true; scene.add(dl);
+            const dl2 = new THREE.DirectionalLight(0x3b82f6, 0.3);
+            dl2.position.set(-2, 3, -2); scene.add(dl2);
+            const dl3 = new THREE.DirectionalLight(0xffffff, 0.2);
+            dl3.position.set(0, -3, 0); scene.add(dl3);
+
+            // 그리드 + 베이스 원판
+            const grid = new THREE.GridHelper(2, 20, 0x1a2332, 0x1a2332); scene.add(grid);
+            const baseMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.12, 0.12, 0.01, 32),
+                new THREE.MeshPhongMaterial({ color: 0x1f2d3d })
+            ); scene.add(baseMesh);
+
+            // ── URDF Loader ───────────────────────────────────────────────────────────────
+            const stlLoader = new STLLoader();
+            const colladaLoader = new ColladaLoader();
+            const urdfLoader = new URDFLoader();
+
+            urdfLoader.loadMeshCb = (path, _mgr, done) => {
+                const url = resolveMeshUrl(path);
+                const ext = url.split('?')[0].split('.').pop().toLowerCase();
+
+                if (ext === 'stl') {
+                    stlLoader.load(url, geo => {
+                        geo.computeVertexNormals();
+                        const mesh = new THREE.Mesh(geo, matFromPath(path));
+                        mesh.castShadow = true; mesh.receiveShadow = true;
+                        done(mesh);
+                    }, undefined, err => {
+                        console.warn('[STL] load failed:', url, err);
+                        done(new THREE.Object3D());
+                    });
+                } else if (ext === 'dae') {
+                    colladaLoader.load(url, r => done(r.scene), undefined, err => {
+                        console.warn('[DAE] load failed:', url, err);
+                        done(new THREE.Object3D());
+                    });
+                } else {
+                    done(new THREE.Object3D());
+                }
+            };
+
+            // ── 로봇 & 조인트 ─────────────────────────────────────────────────────────────
+            let robot = null;
+            const DEG2RAD = Math.PI / 180;
+
+            // M0609 조인트 이름 (URDF 기준)
+            const JOINT_NAMES = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5', 'joint_6'];
+
+            window.loadURDF = () => {
+                const url = document.getElementById('urdf-url').value.trim();
+                if (!url) return;
+                const st = document.getElementById('v-status');
+                st.textContent = 'loading...'; st.style.color = 'var(--yellow)';
+                if (robot) { scene.remove(robot); robot = null; }
+
+                urdfLoader.load(url, r => {
+                    robot = r;
+                    robot.rotation.x = -Math.PI / 2;
+                    robot.castShadow = true;
+                    scene.add(robot);
+                    // 사용 가능한 조인트 목록 확인 (브라우저 콘솔 F12)
+                    if (robot.joints) console.log('[URDF] joints:', Object.keys(robot.joints));
+                    st.textContent = 'loaded ✔'; st.style.color = 'var(--green)';
+                }, undefined, err => {
+                    console.error('[URDF] error:', err);
+                    st.textContent = 'failed ✗'; st.style.color = 'var(--red)';
+                });
+            };
+
+            // Firebase / SSE 조인트값 수신 시 호출
+            window._urdfUpdateJoints = pos => {
+                if (!robot || !pos || pos.length < 6) return;
+                JOINT_NAMES.forEach((jn, i) => {
+                    if (robot.joints[jn]) robot.joints[jn].setJointValue(pos[i] * DEG2RAD);
+                });
+                // 그리퍼 조인트는 fixed → 별도 제어 불필요
+            };
+
+            window.loadURDF();
+            document.getElementById('btn-load-urdf') && document.getElementById('btn-load-urdf').addEventListener('click', window.loadURDF);
+
+            function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); }
+            animate();
+
+            new ResizeObserver(() => {
+                if (!box.clientWidth || !box.clientHeight) return;
+                camera.aspect = box.clientWidth / box.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(box.clientWidth, box.clientHeight);
+            }).observe(box);
+
+        } // end if(box) — URDF viewer guard
+    </script>
+
+</body>
+
+</html>
